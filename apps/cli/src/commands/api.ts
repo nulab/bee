@@ -1,7 +1,5 @@
-import { readFile } from "node:fs/promises";
-import { text } from "node:stream/consumers";
 import { type BacklogClient, getClient } from "@repo/backlog-utils";
-import { UserError, outputResult, vFiniteNumber } from "@repo/cli-utils";
+import { UserError, outputResult, readFileOrStdin, vFiniteNumber } from "@repo/cli-utils";
 import * as v from "valibot";
 import { BeeCommand, ENV_AUTH } from "../lib/bee-command";
 import * as opt from "../lib/common-options";
@@ -106,28 +104,13 @@ const normalizeEndpoint = (endpoint: string): string => {
  * Number("\n") is 0.
  */
 const readFieldValue = async (ref: string): Promise<string> => {
-  if (ref === "-") {
-    return text(process.stdin);
-  }
-
   if (ref === "") {
     throw new UserError(
       'Invalid file reference: "@". Provide a file path after @ or use @- for stdin.',
     );
   }
 
-  try {
-    return await readFile(ref, "utf8");
-  } catch (error) {
-    const { code } = error as NodeJS.ErrnoException;
-    if (code === "ENOENT") {
-      throw new UserError(`File not found: ${ref}`);
-    }
-    if (code === "EISDIR") {
-      throw new UserError(`Expected a file but got a directory: ${ref}`);
-    }
-    throw error;
-  }
+  return readFileOrStdin(ref);
 };
 
 /**

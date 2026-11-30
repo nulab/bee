@@ -1,8 +1,6 @@
-import { readFile } from "node:fs/promises";
-import { text } from "node:stream/consumers";
 import { updateDocument, updateDocumentContent } from "backlog-js";
 import { getClient } from "@repo/backlog-utils";
-import { outputResult, UserError } from "@repo/cli-utils";
+import { outputResult, readFileOrStdin, UserError } from "@repo/cli-utils";
 import consola from "consola";
 import { BeeCommand, ENV_AUTH } from "../../lib/bee-command";
 import * as opt from "../../lib/common-options";
@@ -48,10 +46,7 @@ The body is the Pandoc Markdown that \`bee document view --json plain\` returns,
       );
     }
 
-    let content = body;
-    if (bodyFile !== undefined) {
-      content = bodyFile === "-" ? await text(process.stdin) : await readFile(bodyFile, "utf8");
-    }
+    const content = bodyFile === undefined ? body : await readFileOrStdin(bodyFile);
     const { client } = await getClient(opts.space);
     const result =
       content === undefined

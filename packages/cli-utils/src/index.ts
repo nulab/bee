@@ -1,6 +1,7 @@
 export { outputArgs, outputResult, pickFields, filterFields } from "./output";
 export { promptRequired, confirmOrExit } from "./prompt";
 export { readStdin, resolveStdinArg } from "./stdin";
+export { readFileOrStdin } from "./file";
 export { splitArg } from "./split-arg";
 export { formatDate, formatSize } from "./format";
 export { printTable, type Column, type Row } from "./table";
