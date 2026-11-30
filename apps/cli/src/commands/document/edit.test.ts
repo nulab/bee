@@ -51,6 +51,15 @@ describe("document edit", () => {
     ]);
   });
 
+  it("names the --body-file path when the file does not exist", async () => {
+    vi.mocked(readFile).mockRejectedValueOnce(
+      Object.assign(new Error("ENOENT"), { code: "ENOENT" }),
+    );
+
+    await expect(edit(["--body-file", "notes.md"])).rejects.toThrow("File not found: notes.md");
+    expect(mockClient.updateDocumentContent).not.toHaveBeenCalled();
+  });
+
   it.each([
     [[]],
     [["--title", "Notes", "--body", "Body"]],
