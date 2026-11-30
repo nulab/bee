@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { text } from "node:stream/consumers";
-import { mockGetClient, parseCommand, setupCommandTest } from "@repo/test-utils";
+import { itOutputsJson, mockGetClient, parseCommand, setupCommandTest } from "@repo/test-utils";
 import consola from "consola";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -27,6 +27,26 @@ describe("document edit", () => {
     expect(mockClient.updateDocument).toHaveBeenCalledWith("1", { title: undefined, emoji: "" });
     expect(mockClient.updateDocumentContent).not.toHaveBeenCalled();
   });
+
+  it("reports the updated document by title and ID", async () => {
+    await edit(["--title", "Notes"]);
+
+    expect(consola.success).toHaveBeenCalledWith("Updated document Notes (ID: 1)");
+  });
+
+  it("reports a replaced body as an update when Backlog gives no reason code", async () => {
+    mockClient.updateDocumentContent.mockResolvedValueOnce({ id: "1", title: "Notes", code: null });
+
+    await edit(["--body", "Body"]);
+
+    expect(consola.success).toHaveBeenCalledWith("Updated document Notes (ID: 1)");
+    expect(consola.warn).not.toHaveBeenCalled();
+  });
+
+  it(
+    "outputs the updated document as JSON when --json flag is set",
+    itOutputsJson(() => import("./edit"), ["1", "--title", "Notes", "--json"], '"title":"Notes"'),
+  );
 
   it("passes an explicitly empty Markdown body through", async () => {
     await edit(["--body", ""]);
