@@ -8,6 +8,7 @@ await document.addCommands([
   import("./tree.js"),
   import("./attachments.js"),
   import("./create.js"),
+  import("./edit"),
   import("./delete.js"),
 ]);
 
