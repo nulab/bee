@@ -10,7 +10,9 @@ import * as opt from "../../lib/common-options";
 const edit = new BeeCommand("edit")
   .summary("Edit a document")
   .description(
-    `Update the title or emoji, or replace the entire document body with Pandoc Markdown. Pass an empty value to clear a field. Use --body-file - to read Markdown from stdin. The Backlog space must have the document update API enabled.`,
+    `Update the title or emoji, or replace the entire document body. Pass an empty value to clear a field. Use \`--body-file -\` to read the body from stdin.
+
+The body is the Pandoc Markdown that \`bee document view --json plain\` returns, which keeps the document structure in attributes such as \`{#H-1}\`. Edit that Markdown and send it back, keeping the attributes you do not mean to change: a heading sent without its ID loses it, which breaks links to it. Backlog applies only the difference, so untouched parts and people editing in the browser are not disturbed.`,
   )
   .argument("<document>", "Document ID")
   .option("-t, --title <text>", "New title of the document")
@@ -24,12 +26,12 @@ const edit = new BeeCommand("edit")
     { description: "Update the title", command: 'bee document edit 12345 -t "Meeting Notes"' },
     { description: "Remove the emoji", command: 'bee document edit 12345 --emoji ""' },
     {
-      description: "Replace the body from a file",
-      command: "bee document edit 12345 --body-file notes.md",
+      description: "Save the body as Markdown to edit locally",
+      command: "bee document view 12345 --json plain | jq -r .plain > notes.md",
     },
     {
-      description: "Replace the body from stdin",
-      command: "bee document edit 12345 --body-file - < notes.md",
+      description: "Replace the body with the edited file",
+      command: "bee document edit 12345 --body-file notes.md",
     },
   ])
   .action(async (documentId, opts) => {
