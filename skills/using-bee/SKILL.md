@@ -125,7 +125,7 @@ bee browse -p PROJECT --board   # open board
 | Text color               | `[text]{.textStyle color="#ff0000"}` |
 | Inline comment           | `[text]{.inlineComment comment="…"}` |
 | Callout and other blocks | `:::callout {type="info"}` … `:::`   |
-| Mention                  | `[peopleMention id="1" label="…"]`   |
+| Mention                  | `[peopleMention #1 label="…"]`       |
 
 **Never write the body from scratch** — fetch it, change only the parts you mean to change, and send it back:
 
