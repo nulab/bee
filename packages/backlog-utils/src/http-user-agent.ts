@@ -21,12 +21,7 @@ const toEntries = (headers: Dispatcher.DispatchOptions["headers"]): HeaderEntry[
   return Object.entries(headers);
 };
 
-/**
- * Creates an undici interceptor that sends the given User-Agent on every request.
- *
- * Without it, Node's fetch sends `node`, so Backlog cannot tell bee apart from
- * other scripts that use backlog-js.
- */
+/** Creates an undici interceptor that sends the given User-Agent on every request. */
 const createUserAgentInterceptor =
   (userAgent: string): Interceptor =>
   (dispatch) =>
