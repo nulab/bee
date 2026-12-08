@@ -89,7 +89,7 @@ bee api issues -f 'projectId[]=12345' -f statusId=1 -f statusId=2
 bee api issues -X POST -f projectId=12345 -f summary="New issue" -f issueTypeId=1 -f priorityId=3
 ```
 
-`-f` (typed) and `-F` (raw string) follow the same convention as `gh api`:
+`-f` (typed) and `-F` (raw string) are the reverse of `gh api`, where `-F` is typed and `-f` is a raw string:
 
 | Flag | Types                          | `@file` support                      | Use case                                           |
 | ---- | ------------------------------ | ------------------------------------ | -------------------------------------------------- |
