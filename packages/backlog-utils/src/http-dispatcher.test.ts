@@ -22,7 +22,7 @@ describe("installHttpDispatcher", () => {
     const { EnvHttpProxyAgent, setGlobalDispatcher } = await import("undici");
     const { installHttpDispatcher } = await import("./http-dispatcher");
 
-    installHttpDispatcher();
+    installHttpDispatcher("bee/1.2.3");
 
     expect(EnvHttpProxyAgent).toHaveBeenCalled();
     expect(vi.mocked(EnvHttpProxyAgent).prototype.compose).toHaveBeenCalled();

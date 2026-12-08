@@ -6,7 +6,7 @@ import { handleError } from "./lib/error";
 import pkg from "../package.json" with { type: "json" };
 
 consola.options.formatOptions.date = false;
-installHttpDispatcher();
+installHttpDispatcher(`bee/${pkg.version}`);
 
 const program = new BeeCommand("bee").version(pkg.version).description(pkg.description ?? "");
 
