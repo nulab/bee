@@ -74,6 +74,7 @@ class BeeCommand extends Command {
 
 const ENV_AUTH: [string, string][] = [
   ["BACKLOG_API_KEY", "Authenticate with an API key"],
+  ["BACKLOG_AUTH_SOURCE", "Set to env to use BACKLOG_SPACE and BACKLOG_API_KEY for authentication"],
   ["BACKLOG_SPACE", "Space hostname"],
 ];
 const ENV_PROJECT: [string, string] = ["BACKLOG_PROJECT", "Default project ID or project key"];

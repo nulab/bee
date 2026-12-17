@@ -3,7 +3,7 @@ import { type Client, createClient } from "backlog-js";
 import * as v from "valibot";
 import { refreshAccessToken } from "./oauth";
 import { formatResetTime } from "./rate-limit";
-import { findSpace, loadConfig, updateSpaceAuth } from "@repo/config";
+import { findSpace, loadConfig, RcHostSchema, updateSpaceAuth } from "@repo/config";
 import consola from "consola";
 
 /** The type of the authenticated API client. */
@@ -15,6 +15,7 @@ type BacklogClient = Client;
  * Host resolution order: the `host` argument, `BACKLOG_SPACE`, then `defaultSpace`
  * from the config file. Credentials come from the config file, falling back to
  * `BACKLOG_API_KEY` when the resolved host has no entry there.
+ * `BACKLOG_AUTH_SOURCE=env` binds the API key to the explicit environment hostname.
  *
  * For OAuth authentication, automatically refreshes the access token when it expires (401 error).
  *
@@ -27,9 +28,34 @@ const getClient = async (
   client: BacklogClient;
   host: string;
 }> => {
-  const config = loadConfig();
   const envApiKey = process.env.BACKLOG_API_KEY;
   const envSpace = process.env.BACKLOG_SPACE;
+  const authSource = process.env.BACKLOG_AUTH_SOURCE;
+
+  if (authSource === "env") {
+    if (!envSpace || !envApiKey?.trim()) {
+      throw new UserError(
+        "Set both BACKLOG_SPACE and BACKLOG_API_KEY for environment authentication.",
+      );
+    }
+    const parsed = v.safeParse(RcHostSchema, envSpace);
+    if (!parsed.success) {
+      throw new UserError("BACKLOG_SPACE must be a full hostname for environment authentication.");
+    }
+    if (host !== undefined && host.toLowerCase() !== parsed.output) {
+      throw new UserError("--space must match BACKLOG_SPACE for environment authentication.");
+    }
+    return {
+      client: createClient({ host: parsed.output, apiKey: envApiKey }),
+      host: parsed.output,
+    };
+  }
+
+  if (authSource) {
+    throw new UserError('Set BACKLOG_AUTH_SOURCE to "env" or leave it unset.');
+  }
+
+  const config = loadConfig();
   const resolvedHost = host ?? envSpace ?? config.defaultSpace;
 
   if (!resolvedHost) {

@@ -28,6 +28,17 @@ export BACKLOG_SPACE=xxx.backlog.com
 bee issue list --project MY_PROJECT
 ```
 
+### 環境変数で認証情報を指定する
+
+普段ログインしているスペースにスクリプトから接続するときは、`BACKLOG_AUTH_SOURCE=env` を指定すると、その実行に渡した認証情報を使えます。
+
+```sh
+BACKLOG_AUTH_SOURCE=env BACKLOG_SPACE=xxx.backlog.com \
+  BACKLOG_API_KEY="$WORK_BACKLOG_API_KEY" bee user me --json id
+```
+
+`BACKLOG_SPACE` にはスペースの完全なホスト名を指定します。`--space` を併用する場合は同じホスト名を指定してください。ホスト名とキーの両方が設定されているときに接続し、キーが拒否された場合は認証エラーを返します。
+
 ### パイプで API キーを渡す
 
 `--with-token` フラグを使うと、標準入力から API キーを渡せます。セットアップスクリプトや CI 環境で便利です。
