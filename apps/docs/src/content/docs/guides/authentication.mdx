@@ -37,7 +37,9 @@ BACKLOG_AUTH_SOURCE=env BACKLOG_SPACE=xxx.backlog.com \
   BACKLOG_API_KEY="$WORK_BACKLOG_API_KEY" bee user me --json id
 ```
 
-`BACKLOG_SPACE` にはスペースの完全なホスト名を指定します。`--space` を併用する場合は同じホスト名を指定してください。ホスト名とキーの両方が設定されているときに接続し、キーが拒否された場合は認証エラーを返します。
+`BACKLOG_SPACE` にはスペースの完全なホスト名を指定します。`--space` を併用する場合は同じホスト名を指定してください。ホスト名とキーの両方が設定されているときに接続し、キーが拒否された場合や API がリダイレクトを返した場合はエラーになります。
+
+環境変数で選ばれたアカウントは `bee user me` で確認できます。`bee auth status` は保存済みのログインの状態を表示します。
 
 ### パイプで API キーを渡す
 

@@ -210,10 +210,12 @@ describe("getClient", () => {
       vi.stubEnv("BACKLOG_AUTH_SOURCE", "env");
       vi.stubEnv("BACKLOG_SPACE", "example.backlog.com");
       vi.stubEnv("BACKLOG_API_KEY", "env-key");
-      vi.mocked(findSpace).mockReturnValue({
+      const savedSpace = {
         host: "example.backlog.com",
-        auth: { method: "api-key", apiKey: "config-key" },
-      });
+        auth: { method: "api-key" as const, apiKey: "config-key" },
+      };
+      vi.mocked(loadConfig).mockReturnValue({ spaces: [savedSpace], aliases: {} });
+      vi.mocked(findSpace).mockReturnValue(savedSpace);
     });
 
     it.each([undefined, "EXAMPLE.backlog.com"])(
@@ -229,7 +231,10 @@ describe("getClient", () => {
         expect(loadConfig).not.toHaveBeenCalled();
         expect(request).toHaveBeenCalledExactlyOnceWith(
           "https://example.backlog.com/api/v2/users/myself",
-          expect.objectContaining({ headers: { "Backlog-API-Key": "env-key" } }),
+          expect.objectContaining({
+            headers: { "Backlog-API-Key": "env-key" },
+            redirect: "error",
+          }),
         );
       },
     );
@@ -277,12 +282,15 @@ describe("getClient", () => {
       expect(loadConfig).not.toHaveBeenCalled();
     });
 
-    it("rejects an unknown authentication source before loading saved credentials", async () => {
-      vi.stubEnv("BACKLOG_AUTH_SOURCE", "en");
+    it.each(["", "en"])(
+      "rejects authentication source %j before loading saved credentials",
+      async (source) => {
+        vi.stubEnv("BACKLOG_AUTH_SOURCE", source);
 
-      await expect(getClient()).rejects.toThrow("Set BACKLOG_AUTH_SOURCE");
-      expect(loadConfig).not.toHaveBeenCalled();
-      expect(createClient).not.toHaveBeenCalled();
-    });
+        await expect(getClient()).rejects.toThrow("Set BACKLOG_AUTH_SOURCE");
+        expect(loadConfig).not.toHaveBeenCalled();
+        expect(createClient).not.toHaveBeenCalled();
+      },
+    );
   });
 });

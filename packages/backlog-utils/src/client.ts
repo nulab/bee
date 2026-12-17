@@ -46,12 +46,17 @@ const getClient = async (
       throw new UserError("--space must match BACKLOG_SPACE for environment authentication.");
     }
     return {
-      client: createClient({ host: parsed.output, apiKey: envApiKey }),
+      client: createClient({
+        host: parsed.output,
+        apiKey: envApiKey,
+        // Fetch can forward custom authentication headers to a redirect destination.
+        fetch: (input, init) => globalThis.fetch(input, { ...init, redirect: "error" }),
+      }),
       host: parsed.output,
     };
   }
 
-  if (authSource) {
+  if (authSource !== undefined) {
     throw new UserError('Set BACKLOG_AUTH_SOURCE to "env" or leave it unset.');
   }
 
