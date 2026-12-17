@@ -1,25 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { getClient } from "./client";
-import { createClient } from "backlog-js";
+import { createClient, getMyself } from "backlog-js";
 import { findSpace, loadConfig } from "@repo/config";
 
-vi.mock("@repo/config", () => ({
+vi.mock("@repo/config", async (importOriginal) => ({
+  ...(await importOriginal()),
   findSpace: vi.fn(),
   loadConfig: vi.fn(),
   updateSpaceAuth: vi.fn(),
 }));
 
-vi.mock("backlog-js", () => ({
-  createClient: vi.fn(() => ({ getMyself: vi.fn() })),
-  Error: {
-    BacklogApiError: class extends globalThis.Error {
-      status = 0;
-    },
-    BacklogAuthError: class extends globalThis.Error {
-      status = 0;
-    },
-  },
-}));
+vi.mock("backlog-js", async (importOriginal) => {
+  const actual = await importOriginal<{ createClient: typeof createClient }>();
+  return { ...actual, createClient: vi.fn(actual.createClient) };
+});
 
 vi.mock("consola", () => import("@repo/test-utils/mock-consola"));
 
@@ -27,8 +21,14 @@ describe("getClient", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
+    vi.stubEnv("BACKLOG_AUTH_SOURCE", undefined);
     vi.stubEnv("BACKLOG_API_KEY", undefined);
     vi.stubEnv("BACKLOG_SPACE", undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it("creates client with API Key authentication when host is provided", async () => {
@@ -148,6 +148,9 @@ describe("getClient", () => {
 
   it("prefers the config file credentials over BACKLOG_API_KEY for a configured space", async () => {
     vi.stubEnv("BACKLOG_API_KEY", "env-key");
+    vi.stubEnv("BACKLOG_SPACE", "example.backlog.com");
+    const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ id: 1 }));
+    vi.stubGlobal("fetch", request);
     vi.mocked(loadConfig).mockReturnValue({
       defaultSpace: "example.backlog.com",
       spaces: [],
@@ -165,6 +168,12 @@ describe("getClient", () => {
       apiKey: "config-key",
     });
     expect(result.host).toBe("example.backlog.com");
+
+    await getMyself(result.client);
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      "https://example.backlog.com/api/v2/users/myself",
+      expect.objectContaining({ headers: { "Backlog-API-Key": "config-key" } }),
+    );
   });
 
   it("prefers BACKLOG_SPACE over the config file defaultSpace", async () => {
@@ -194,5 +203,94 @@ describe("getClient", () => {
     vi.mocked(findSpace).mockReturnValue(null);
 
     await expect(async () => getClient()).rejects.toThrow('Space "env.backlog.com" not found');
+  });
+
+  describe("environment authentication", () => {
+    beforeEach(() => {
+      vi.stubEnv("BACKLOG_AUTH_SOURCE", "env");
+      vi.stubEnv("BACKLOG_SPACE", "example.backlog.com");
+      vi.stubEnv("BACKLOG_API_KEY", "env-key");
+      const savedSpace = {
+        host: "example.backlog.com",
+        auth: { method: "api-key" as const, apiKey: "config-key" },
+      };
+      vi.mocked(loadConfig).mockReturnValue({ spaces: [savedSpace], aliases: {} });
+      vi.mocked(findSpace).mockReturnValue(savedSpace);
+    });
+
+    it.each([undefined, "EXAMPLE.backlog.com"])(
+      "sends the environment key with space argument %s",
+      async (host) => {
+        const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ id: 2 }));
+        vi.stubGlobal("fetch", request);
+
+        const result = await getClient(host);
+        await getMyself(result.client);
+
+        expect(result.host).toBe("example.backlog.com");
+        expect(loadConfig).not.toHaveBeenCalled();
+        expect(request).toHaveBeenCalledExactlyOnceWith(
+          "https://example.backlog.com/api/v2/users/myself",
+          expect.objectContaining({
+            headers: { "Backlog-API-Key": "env-key" },
+            redirect: "error",
+          }),
+        );
+      },
+    );
+
+    it.each(["BACKLOG_SPACE", "BACKLOG_API_KEY"])(
+      "requires %s before creating a client",
+      async (name) => {
+        vi.stubEnv(name, undefined);
+
+        await expect(getClient("example.backlog.com")).rejects.toThrow(
+          "Set both BACKLOG_SPACE and BACKLOG_API_KEY",
+        );
+        expect(createClient).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(["example", "https://example.backlog.com"])(
+      "rejects an invalid environment hostname %s",
+      async (hostname) => {
+        vi.stubEnv("BACKLOG_SPACE", hostname);
+
+        await expect(getClient()).rejects.toThrow("BACKLOG_SPACE must be a full hostname");
+        expect(createClient).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(["other.backlog.com", "example"])(
+      "rejects a space argument that does not match the hostname: %s",
+      async (host) => {
+        await expect(getClient(host)).rejects.toThrow("--space must match BACKLOG_SPACE");
+        expect(createClient).not.toHaveBeenCalled();
+      },
+    );
+
+    it("returns the API error when the environment key is rejected", async () => {
+      const request = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json({ errors: [] }, { status: 401 }));
+      vi.stubGlobal("fetch", request);
+
+      const { client } = await getClient();
+      await expect(getMyself(client)).rejects.toMatchObject({ status: 401 });
+
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(loadConfig).not.toHaveBeenCalled();
+    });
+
+    it.each(["", "en"])(
+      "rejects authentication source %j before loading saved credentials",
+      async (source) => {
+        vi.stubEnv("BACKLOG_AUTH_SOURCE", source);
+
+        await expect(getClient()).rejects.toThrow("Set BACKLOG_AUTH_SOURCE");
+        expect(loadConfig).not.toHaveBeenCalled();
+        expect(createClient).not.toHaveBeenCalled();
+      },
+    );
   });
 });
