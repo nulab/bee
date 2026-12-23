@@ -3,7 +3,8 @@ import { getClient } from "./client";
 import { createClient } from "backlog-js";
 import { findSpace, loadConfig } from "@repo/config";
 
-vi.mock("@repo/config", () => ({
+vi.mock(import("@repo/config"), async (importOriginal) => ({
+  ...(await importOriginal()),
   findSpace: vi.fn(),
   loadConfig: vi.fn(),
   updateSpaceAuth: vi.fn(),
@@ -109,6 +110,39 @@ describe("getClient", () => {
     await expect(async () => getClient("unknown.backlog.com")).rejects.toThrow(
       'Space "unknown.backlog.com" not found',
     );
+  });
+
+  it.each([
+    ["argument", "space.example.com/path"],
+    ["environment", "https://space.example.com"],
+    ["defaultSpace", "user@space.example.com"],
+  ])("rejects an invalid %s host before creating an API key client", async (source, host) => {
+    vi.stubEnv("BACKLOG_API_KEY", "env-key");
+    if (source === "environment") {
+      vi.stubEnv("BACKLOG_SPACE", host);
+    }
+    vi.mocked(loadConfig).mockReturnValue({
+      spaces: [],
+      aliases: {},
+      defaultSpace: source === "defaultSpace" ? host : undefined,
+    });
+    vi.mocked(findSpace).mockReturnValue(null);
+
+    await expect(getClient(source === "argument" ? host : undefined)).rejects.toThrow(
+      "Invalid space hostname",
+    );
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("normalizes a self-hosted domain before using the environment API key", async () => {
+    vi.stubEnv("BACKLOG_API_KEY", "env-key");
+    vi.mocked(loadConfig).mockReturnValue({ spaces: [], aliases: {} });
+    vi.mocked(findSpace).mockReturnValue(null);
+
+    const result = await getClient("Space.Example.COM");
+
+    expect(createClient).toHaveBeenCalledWith({ host: "space.example.com", apiKey: "env-key" });
+    expect(result.host).toBe("space.example.com");
   });
 
   it("authenticates with BACKLOG_API_KEY and BACKLOG_SPACE when the config file has no space", async () => {
