@@ -3,7 +3,7 @@ import { type Client, createClient } from "backlog-js";
 import * as v from "valibot";
 import { refreshAccessToken } from "./oauth";
 import { formatResetTime } from "./rate-limit";
-import { findSpace, loadConfig, updateSpaceAuth } from "@repo/config";
+import { findSpace, loadConfig, RcHostSchema, updateSpaceAuth } from "@repo/config";
 import consola from "consola";
 
 /** The type of the authenticated API client. */
@@ -40,8 +40,14 @@ const getClient = async (
 
   if (!resolved) {
     if (envApiKey) {
-      const client = createClient({ host: resolvedHost, apiKey: envApiKey });
-      return { client, host: resolvedHost };
+      const parsed = v.safeParse(RcHostSchema, resolvedHost);
+      if (!parsed.success) {
+        throw new UserError(
+          "Invalid space hostname. Pass a bare hostname without a scheme or path (e.g. xxx.backlog.com).",
+        );
+      }
+      const client = createClient({ host: parsed.output, apiKey: envApiKey });
+      return { client, host: parsed.output };
     }
 
     throw new UserError(
