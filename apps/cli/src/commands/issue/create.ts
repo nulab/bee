@@ -6,6 +6,7 @@ import {
   issueUrl,
   resolveProjectIds,
   resolveUserId,
+  uploadAttachments,
 } from "@repo/backlog-utils";
 import { outputResult, parseArg, promptRequired, vFiniteNumber, vInteger } from "@repo/cli-utils";
 import consola from "consola";
@@ -34,6 +35,7 @@ const create = new BeeCommand("create")
   .option("--actual-hours <n>", "Actual hours")
   .addOption(opt.notify())
   .addOption(opt.attachment())
+  .addOption(opt.file())
   .addOption(opt.json())
   .addOption(opt.space())
   .envVars([...ENV_AUTH, ENV_PROJECT])
@@ -50,6 +52,11 @@ const create = new BeeCommand("create")
     {
       description: "Create an issue assigned to yourself",
       command: 'bee issue create -p PROJECT --type 1 --priority high -t "Title" --assignee @me',
+    },
+    {
+      description: "Create an issue with a screenshot attached",
+      command:
+        'bee issue create -p PROJECT --type 1 --priority normal -t "Title" --file ./screenshot.png',
     },
     {
       description: "Output as JSON",
@@ -76,7 +83,10 @@ const create = new BeeCommand("create")
     const versionId = opts.version ?? [];
     const milestoneId = opts.milestone ?? [];
     const notifiedUserId = opts.notify ?? [];
-    const attachmentId = opts.attachment ?? [];
+    const attachmentId = [
+      ...(opts.attachment ?? []),
+      ...(await uploadAttachments(client, opts.file ?? [])),
+    ];
 
     const issue = await postIssue(client, {
       projectId,

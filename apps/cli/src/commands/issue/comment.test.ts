@@ -10,7 +10,12 @@ const { mockClient, host } = setupCommandTest({
   deleteIssueComment: vi.fn(),
 });
 
-vi.mock("@repo/backlog-utils", () => mockGetClient(mockClient, host));
+const mockUploadAttachments = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+
+vi.mock("@repo/backlog-utils", () => ({
+  ...mockGetClient(mockClient, host),
+  uploadAttachments: mockUploadAttachments,
+}));
 
 vi.mock("@repo/cli-utils", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -63,6 +68,32 @@ describe("issue comment", () => {
       notifiedUserId: [111, 222],
       attachmentId: [],
     });
+  });
+
+  it("uploads files given with --file and attaches them with the --attachment IDs", async () => {
+    mockUploadAttachments.mockResolvedValueOnce([10, 11]);
+    mockClient.postIssueComments.mockResolvedValue({ id: 5, content: "Logs" });
+
+    await parseCommand(
+      () => import("./comment"),
+      ["TEST-1", "--body", "Logs", "--attachment", "1", "--file", "a.log", "--file", "b.png"],
+    );
+
+    expect(mockUploadAttachments).toHaveBeenCalledWith(mockClient, ["a.log", "b.png"]);
+    expect(mockClient.postIssueComments).toHaveBeenCalledWith("TEST-1", {
+      content: "Logs",
+      notifiedUserId: [],
+      attachmentId: [1, 10, 11],
+    });
+  });
+
+  it("does not upload files when the comment body is missing", async () => {
+    await parseCommand(() => import("./comment"), ["TEST-1", "--file", "a.log"]);
+
+    expect(mockUploadAttachments).not.toHaveBeenCalled();
+    expect(consola.error).toHaveBeenCalledWith(
+      "Comment body is required. Use --body or pipe input.",
+    );
   });
 
   it("adds a comment with attachments", async () => {

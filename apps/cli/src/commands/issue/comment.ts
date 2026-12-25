@@ -5,7 +5,7 @@ import {
   patchIssueComment,
   postIssueComments,
 } from "backlog-js";
-import { getClient } from "@repo/backlog-utils";
+import { getClient, uploadAttachments } from "@repo/backlog-utils";
 import {
   type Row,
   confirmOrExit,
@@ -29,6 +29,7 @@ Use \`--list\`, \`--edit-last\`, or \`--delete-last\` for other comment operatio
   .option("-b, --body <text>", "Comment body")
   .addOption(opt.notify())
   .addOption(opt.attachment())
+  .addOption(opt.file())
   .option("--list", "List comments on the issue")
   .option("--edit-last", "Edit your most recent comment")
   .option("--delete-last", "Delete your most recent comment")
@@ -43,6 +44,10 @@ Use \`--list\`, \`--edit-last\`, or \`--delete-last\` for other comment operatio
     {
       description: "Add a comment from stdin",
       command: 'echo "Comment body" | bee issue comment PROJECT-123',
+    },
+    {
+      description: "Add a comment with a file attached",
+      command: 'bee issue comment PROJECT-123 -b "See the log" --file ./error.log',
     },
     { description: "List all comments", command: "bee issue comment PROJECT-123 --list" },
     {
@@ -136,7 +141,10 @@ Use \`--list\`, \`--edit-last\`, or \`--delete-last\` for other comment operatio
       return;
     }
     const notifiedUserId = opts.notify ?? [];
-    const attachmentId = opts.attachment ?? [];
+    const attachmentId = [
+      ...(opts.attachment ?? []),
+      ...(await uploadAttachments(client, opts.file ?? [])),
+    ];
 
     const result = await postIssueComments(client, issue, {
       content,

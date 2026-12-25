@@ -1,5 +1,11 @@
 import { patchIssue } from "backlog-js";
-import { PRIORITY_NAMES, PriorityId, getClient, resolveUserId } from "@repo/backlog-utils";
+import {
+  PRIORITY_NAMES,
+  PriorityId,
+  getClient,
+  resolveUserId,
+  uploadAttachments,
+} from "@repo/backlog-utils";
 import { outputResult, parseArg, vFiniteNumber, vInteger } from "@repo/cli-utils";
 import consola from "consola";
 import * as v from "valibot";
@@ -28,6 +34,7 @@ const edit = new BeeCommand("edit")
   .addOption(opt.comment())
   .addOption(opt.notify())
   .addOption(opt.attachment())
+  .addOption(opt.file())
   .addOption(opt.json())
   .addOption(opt.space())
   .envVars([...ENV_AUTH])
@@ -44,6 +51,10 @@ const edit = new BeeCommand("edit")
       description: "Add a comment with the update",
       command: 'bee issue edit PROJECT-123 -t "New title" --comment "Updated title"',
     },
+    {
+      description: "Attach local files to an issue",
+      command: "bee issue edit PROJECT-123 --file ./error.log --file ./screenshot.png",
+    },
   ])
   .action(async (issue, opts) => {
     const { client } = await getClient(opts.space);
@@ -52,7 +63,6 @@ const edit = new BeeCommand("edit")
     const versionId = opts.version ?? [];
     const milestoneId = opts.milestone ?? [];
     const notifiedUserId = opts.notify ?? [];
-    const attachmentId = opts.attachment ?? [];
 
     let priorityId: number | undefined;
     if (opts.priority) {
@@ -63,6 +73,11 @@ const edit = new BeeCommand("edit")
         );
       }
     }
+
+    const attachmentId = [
+      ...(opts.attachment ?? []),
+      ...(await uploadAttachments(client, opts.file ?? [])),
+    ];
 
     const issueData = await patchIssue(client, issue, {
       summary: opts.title,
