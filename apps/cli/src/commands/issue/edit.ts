@@ -74,6 +74,19 @@ const edit = new BeeCommand("edit")
       }
     }
 
+    const statusId = parseArg(v.optional(vInteger), opts.status, "--status");
+    const issueTypeId = parseArg(v.optional(vInteger), opts.type, "--type");
+    const resolutionId = parseArg(v.optional(vInteger), opts.resolution, "--resolution");
+    const parentIssueId = parseArg(v.optional(vInteger), opts.parentIssue, "--parent-issue");
+    const estimatedHours = parseArg(
+      v.optional(vFiniteNumber),
+      opts.estimatedHours,
+      "--estimated-hours",
+    );
+    const actualHours = parseArg(v.optional(vFiniteNumber), opts.actualHours, "--actual-hours");
+    const assigneeId = opts.assignee ? await resolveUserId(client, opts.assignee) : undefined;
+
+    // Upload after every input check so that invalid input leaves no orphaned uploads.
     const attachmentId = [
       ...(opts.attachment ?? []),
       ...(await uploadAttachments(client, opts.file ?? [])),
@@ -82,19 +95,19 @@ const edit = new BeeCommand("edit")
     const issueData = await patchIssue(client, issue, {
       summary: opts.title,
       description: opts.description,
-      statusId: parseArg(v.optional(vInteger), opts.status, "--status"),
+      statusId,
       priorityId,
-      issueTypeId: parseArg(v.optional(vInteger), opts.type, "--type"),
-      assigneeId: opts.assignee ? await resolveUserId(client, opts.assignee) : undefined,
+      issueTypeId,
+      assigneeId,
       categoryId,
       versionId,
       milestoneId,
-      resolutionId: parseArg(v.optional(vInteger), opts.resolution, "--resolution"),
-      parentIssueId: parseArg(v.optional(vInteger), opts.parentIssue, "--parent-issue"),
+      resolutionId,
+      parentIssueId,
       startDate: opts.startDate,
       dueDate: opts.dueDate,
-      estimatedHours: parseArg(v.optional(vFiniteNumber), opts.estimatedHours, "--estimated-hours"),
-      actualHours: parseArg(v.optional(vFiniteNumber), opts.actualHours, "--actual-hours"),
+      estimatedHours,
+      actualHours,
       comment: opts.comment,
       notifiedUserId,
       attachmentId,

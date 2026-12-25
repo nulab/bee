@@ -191,6 +191,13 @@ describe("issue edit", () => {
     expect(mockUploadAttachments).not.toHaveBeenCalled();
   });
 
+  it("does not upload files when a numeric option is invalid", async () => {
+    await expect(
+      parseCommand(() => import("./edit"), ["TEST-1", "--status", "abc", "--file", "a.png"]),
+    ).rejects.toThrow("--status");
+    expect(mockUploadAttachments).not.toHaveBeenCalled();
+  });
+
   it("throws error for unknown priority name", async () => {
     const { default: edit } = await import("./edit");
     await expect(
