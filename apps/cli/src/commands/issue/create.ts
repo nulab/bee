@@ -6,6 +6,7 @@ import {
   issueUrl,
   resolveProjectIds,
   resolveUserId,
+  uploadAttachments,
 } from "@repo/backlog-utils";
 import { outputResult, parseArg, promptRequired, vFiniteNumber, vInteger } from "@repo/cli-utils";
 import consola from "consola";
@@ -34,6 +35,7 @@ const create = new BeeCommand("create")
   .option("--actual-hours <n>", "Actual hours")
   .addOption(opt.notify())
   .addOption(opt.attachment())
+  .addOption(opt.file())
   .addOption(opt.json())
   .addOption(opt.space())
   .envVars([...ENV_AUTH, ENV_PROJECT])
@@ -50,6 +52,11 @@ const create = new BeeCommand("create")
     {
       description: "Create an issue assigned to yourself",
       command: 'bee issue create -p PROJECT --type 1 --priority high -t "Title" --assignee @me',
+    },
+    {
+      description: "Create an issue with a screenshot attached",
+      command:
+        'bee issue create -p PROJECT --type 1 --priority normal -t "Title" --file ./screenshot.png',
     },
     {
       description: "Output as JSON",
@@ -76,23 +83,36 @@ const create = new BeeCommand("create")
     const versionId = opts.version ?? [];
     const milestoneId = opts.milestone ?? [];
     const notifiedUserId = opts.notify ?? [];
-    const attachmentId = opts.attachment ?? [];
+    const parsedIssueTypeId = parseArg(vInteger, issueTypeId, "issueTypeId");
+    const parentIssueId = parseArg(v.optional(vInteger), opts.parentIssue, "--parent-issue");
+    const estimatedHours = parseArg(
+      v.optional(vFiniteNumber),
+      opts.estimatedHours,
+      "--estimated-hours",
+    );
+    const actualHours = parseArg(v.optional(vFiniteNumber), opts.actualHours, "--actual-hours");
+
+    // Upload after every input check so that invalid input leaves no orphaned uploads.
+    const attachmentId = [
+      ...(opts.attachment ?? []),
+      ...(await uploadAttachments(client, opts.file ?? [])),
+    ];
 
     const issue = await postIssue(client, {
       projectId,
       summary: title,
-      issueTypeId: parseArg(vInteger, issueTypeId, "issueTypeId"),
+      issueTypeId: parsedIssueTypeId,
       priorityId,
       description: opts.description,
       assigneeId,
       categoryId,
       versionId,
       milestoneId,
-      parentIssueId: parseArg(v.optional(vInteger), opts.parentIssue, "--parent-issue"),
+      parentIssueId,
       startDate: opts.startDate,
       dueDate: opts.dueDate,
-      estimatedHours: parseArg(v.optional(vFiniteNumber), opts.estimatedHours, "--estimated-hours"),
-      actualHours: parseArg(v.optional(vFiniteNumber), opts.actualHours, "--actual-hours"),
+      estimatedHours,
+      actualHours,
       notifiedUserId,
       attachmentId,
     });

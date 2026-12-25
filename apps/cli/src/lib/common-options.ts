@@ -30,6 +30,10 @@ const notify = () =>
   new Option("--notify <id>", "User IDs to notify (repeatable)").argParser(collectNum).default([]);
 const attachment = () =>
   new Option("--attachment <id>", "Attachment IDs (repeatable)").argParser(collectNum).default([]);
+const file = () =>
+  new Option("--file <path>", "Local files to upload and attach (repeatable)")
+    .argParser(collect)
+    .default([]);
 const category = () =>
   new Option("--category <id>", "Category IDs (repeatable)").argParser(collectNum).default([]);
 const version = () =>
@@ -69,6 +73,7 @@ export {
   issue,
   notify,
   attachment,
+  file,
   category,
   version,
   milestone,

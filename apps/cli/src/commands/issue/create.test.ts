@@ -8,9 +8,12 @@ const { mockClient, host } = setupCommandTest({
   getProjects: vi.fn().mockResolvedValue([{ id: 100, projectKey: "PROJECT" }]),
 });
 
+const mockUploadAttachments = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+
 vi.mock("@repo/backlog-utils", async (importOriginal) => ({
   ...(await importOriginal()),
   ...mockGetClient(mockClient, host),
+  uploadAttachments: mockUploadAttachments,
 }));
 vi.mock("@repo/cli-utils", async (importOriginal) => ({
   ...(await importOriginal()),
@@ -300,6 +303,55 @@ describe("issue create", () => {
       notifiedUserId: [],
       attachmentId: [],
     });
+  });
+
+  it("uploads files given with --file and attaches them with the --attachment IDs", async () => {
+    vi.mocked(promptRequired)
+      .mockResolvedValueOnce("100")
+      .mockResolvedValueOnce("Title")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("normal");
+    mockUploadAttachments.mockResolvedValueOnce([10]);
+    mockClient.postIssue.mockResolvedValue({ issueKey: "TEST-7", summary: "Title" });
+
+    await parseCommand(
+      () => import("./create"),
+      [
+        "--project",
+        "100",
+        "--title",
+        "Title",
+        "--type",
+        "1",
+        "--priority",
+        "normal",
+        "--attachment",
+        "1",
+        "--file",
+        "screenshot.png",
+      ],
+    );
+
+    expect(mockUploadAttachments).toHaveBeenCalledWith(mockClient, ["screenshot.png"]);
+    expect(mockClient.postIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ attachmentId: [1, 10] }),
+    );
+  });
+
+  it("does not upload files when the priority is unknown", async () => {
+    vi.mocked(promptRequired)
+      .mockResolvedValueOnce("TEST")
+      .mockResolvedValueOnce("test")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("invalid");
+
+    await expect(
+      parseCommand(
+        () => import("./create"),
+        ["--project", "TEST", "--title", "test", "--priority", "invalid", "--file", "a.png"],
+      ),
+    ).rejects.toThrow('Unknown priority "invalid"');
+    expect(mockUploadAttachments).not.toHaveBeenCalled();
   });
 
   it("throws error for unknown priority name", async () => {

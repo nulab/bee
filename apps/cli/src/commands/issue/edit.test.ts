@@ -4,9 +4,12 @@ import { itOutputsJson, mockGetClient, parseCommand, setupCommandTest } from "@r
 
 const { mockClient, host } = setupCommandTest({ patchIssue: vi.fn() });
 
+const mockUploadAttachments = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+
 vi.mock("@repo/backlog-utils", async (importOriginal) => ({
   ...(await importOriginal()),
   ...mockGetClient(mockClient, host),
+  uploadAttachments: mockUploadAttachments,
 }));
 
 vi.mock("backlog-js", () => import("@repo/test-utils/mock-backlog-js").then((m) => m.default));
@@ -163,6 +166,36 @@ describe("issue edit", () => {
       notifiedUserId: [],
       attachmentId: [],
     });
+  });
+
+  it("uploads files given with --file and attaches them with the --attachment IDs", async () => {
+    mockUploadAttachments.mockResolvedValueOnce([10, 11]);
+    mockClient.patchIssue.mockResolvedValue({ issueKey: "TEST-1", summary: "Title" });
+
+    await parseCommand(
+      () => import("./edit"),
+      ["TEST-1", "--attachment", "1", "--file", "a.log", "--file", "b.png"],
+    );
+
+    expect(mockUploadAttachments).toHaveBeenCalledWith(mockClient, ["a.log", "b.png"]);
+    expect(mockClient.patchIssue).toHaveBeenCalledWith(
+      "TEST-1",
+      expect.objectContaining({ attachmentId: [1, 10, 11] }),
+    );
+  });
+
+  it("does not upload files when the priority is unknown", async () => {
+    await expect(
+      parseCommand(() => import("./edit"), ["TEST-1", "--priority", "invalid", "--file", "a.png"]),
+    ).rejects.toThrow('Unknown priority "invalid"');
+    expect(mockUploadAttachments).not.toHaveBeenCalled();
+  });
+
+  it("does not upload files when a numeric option is invalid", async () => {
+    await expect(
+      parseCommand(() => import("./edit"), ["TEST-1", "--status", "abc", "--file", "a.png"]),
+    ).rejects.toThrow("--status");
+    expect(mockUploadAttachments).not.toHaveBeenCalled();
   });
 
   it("throws error for unknown priority name", async () => {
