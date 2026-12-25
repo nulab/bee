@@ -83,6 +83,16 @@ const create = new BeeCommand("create")
     const versionId = opts.version ?? [];
     const milestoneId = opts.milestone ?? [];
     const notifiedUserId = opts.notify ?? [];
+    const parsedIssueTypeId = parseArg(vInteger, issueTypeId, "issueTypeId");
+    const parentIssueId = parseArg(v.optional(vInteger), opts.parentIssue, "--parent-issue");
+    const estimatedHours = parseArg(
+      v.optional(vFiniteNumber),
+      opts.estimatedHours,
+      "--estimated-hours",
+    );
+    const actualHours = parseArg(v.optional(vFiniteNumber), opts.actualHours, "--actual-hours");
+
+    // Upload after every input check so that invalid input leaves no orphaned uploads.
     const attachmentId = [
       ...(opts.attachment ?? []),
       ...(await uploadAttachments(client, opts.file ?? [])),
@@ -91,18 +101,18 @@ const create = new BeeCommand("create")
     const issue = await postIssue(client, {
       projectId,
       summary: title,
-      issueTypeId: parseArg(vInteger, issueTypeId, "issueTypeId"),
+      issueTypeId: parsedIssueTypeId,
       priorityId,
       description: opts.description,
       assigneeId,
       categoryId,
       versionId,
       milestoneId,
-      parentIssueId: parseArg(v.optional(vInteger), opts.parentIssue, "--parent-issue"),
+      parentIssueId,
       startDate: opts.startDate,
       dueDate: opts.dueDate,
-      estimatedHours: parseArg(v.optional(vFiniteNumber), opts.estimatedHours, "--estimated-hours"),
-      actualHours: parseArg(v.optional(vFiniteNumber), opts.actualHours, "--actual-hours"),
+      estimatedHours,
+      actualHours,
       notifiedUserId,
       attachmentId,
     });
